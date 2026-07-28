@@ -102,3 +102,19 @@ there to wire it.
 but small models can be inconsistent. If reliability matters, set `LLM_MODEL` to a larger
 served model (the host also exposes `Qwen3.5-9B`, `functiongemma`, etc. — check
 `GET ${LLM_BASE_URL}/models`).
+
+
+## Screenshots
+
+The screenshots below show the hub dashboard with 3 conversations in progress, and a single conversation view with messages and tool calls.
+
+### Dashboard
+
+![Dashboard Screenshot](./screenshots/dashboard.png)
+
+### Conversation view
+
+![Conversation Screenshot](./screenshots/conversation.png)
+
+### API Mock Data
+![API Data Screenshot](./screenshots/api-data.png)
