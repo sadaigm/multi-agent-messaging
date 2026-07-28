@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Agent API Data — A2A Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#050810;--bg2:#080d1a;
+    --surface:rgba(255,255,255,0.04);--surface2:rgba(255,255,255,0.07);
+    --border:rgba(255,255,255,0.09);--border2:rgba(255,255,255,0.15);
+    --accent:#22d3ee;--green:#10b981;--amber:#f59e0b;--red:#ef4444;--purple:#a855f7;
+    --text:#f0f4ff;--text2:#94a3b8;--text3:#475569;
+  }
+  body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+  .bg-grid{position:fixed;inset:0;z-index:0;pointer-events:none;
+    background-image:linear-gradient(rgba(0,212,255,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,0.03) 1px,transparent 1px);
+    background-size:40px 40px}
+
+  .topbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:14px;
+    padding:14px 24px;border-bottom:1px solid var(--border);background:rgba(5,8,16,0.85);backdrop-filter:blur(10px)}
+  .topbar a{color:var(--text2);text-decoration:none;font-size:13px;font-weight:600}
+  .topbar a:hover{color:var(--accent)}
+  .topbar .title{font-size:15px;font-weight:700;flex:1}
+  .topbar .pill{font-size:10px;font-weight:700;padding:3px 10px;border-radius:100px;border:1px solid;display:inline-flex;align-items:center;gap:5px}
+  .pill .sd{width:6px;height:6px;border-radius:50%}
+  .pill.live{color:var(--green);border-color:rgba(16,185,129,.35);background:rgba(16,185,129,.08)}
+  .pill.live .sd{background:var(--green);animation:pulse 2s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+  .wrap{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:28px 20px 100px}
+  .lead{color:var(--text2);font-size:14px;line-height:1.6;margin-bottom:24px;max-width:720px}
+  .lead b{color:var(--text)}
+
+  .empty{color:var(--text3);font-size:14px;text-align:center;padding:60px 20px}
+
+  .agent{background:var(--surface2);border:1px solid var(--border);border-radius:16px;padding:18px 20px;margin-bottom:14px}
+  .agent-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .icon{font-size:22px;line-height:1}
+  .name{font-size:16px;font-weight:700}
+  .aid{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text3)}
+  .who{font-family:'JetBrains Mono',monospace;font-size:10.5px;padding:3px 10px;border-radius:100px;border:1px solid}
+  .status{font-size:10px;font-weight:700;padding:3px 10px;border-radius:100px;border:1px solid;text-transform:uppercase;letter-spacing:.05em}
+  .status.online{color:var(--green);border-color:rgba(16,185,129,.35);background:rgba(16,185,129,.08)}
+  .status.offline{color:var(--text3);border-color:var(--border)}
+  .count{margin-left:auto;font-size:11px;color:var(--text3);font-family:'JetBrains Mono',monospace}
+
+  .caps{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+  .cap{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--accent);
+    background:rgba(34,211,238,.08);border:1px solid rgba(34,211,238,.22);padding:3px 9px;border-radius:6px}
+  .tool{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--amber);
+    background:rgba(245,158,11,.07);border:1px solid rgba(245,158,11,.22);padding:3px 9px;border-radius:6px}
+
+  .mem{margin-top:14px;border-top:1px dashed var(--border);padding-top:14px}
+  .mem-title{font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px}
+  .conv{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+  .conv-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:11px;color:var(--text2)}
+  .conv-head .cid{font-family:'JetBrains Mono',monospace;color:var(--accent)}
+  .conv-head a{color:var(--text3);text-decoration:none;font-size:10.5px;margin-left:auto}
+  .conv-head a:hover{color:var(--accent)}
+  .turn{font-family:'JetBrains Mono',monospace;font-size:11.5px;line-height:1.55;margin-bottom:6px;white-space:pre-wrap;word-break:break-word}
+  .turn .r{display:inline-block;min-width:64px;font-weight:700;color:var(--text3);text-transform:uppercase;font-size:10px}
+  .turn.user .r{color:var(--purple)}
+  .turn.assistant .r{color:var(--accent)}
+  .turn.tool .r{color:var(--green)}
+  .turn pre{margin-top:3px;color:var(--text2);background:rgba(0,0,0,.2);border-radius:6px;padding:6px 8px;overflow-x:auto}
+  .nomem{font-size:12px;color:var(--text3);font-style:italic}
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+
+<div class="topbar">
+  <a href="/">← Dashboard</a>
+  <div class="title">Agent API Data</div>
+  <span class="pill live"><span class="sd"></span> live</span>
+</div>
+
+<div class="wrap">
+  <p class="lead">
+    Each agent's <b>capabilities</b>, <b>tools</b>, and the <b>private memory</b> it holds per conversation —
+    exactly what gets fed into that agent's LLM context. The shared conversation transcript never enters an
+    agent's brain; only its own remembered turns do. Memory is pushed live as agents work.
+  </p>
+  <div id="list"><div class="empty">Loading…</div></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+
+function fmtTime(ts){
+  if(!ts) return '';
+  const d = new Date(ts);
+  const p=(n)=>String(n).padStart(2,'0');
+  return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+function turnHtml(t){
+  const role = t.role || 'unknown';
+  let body = '';
+  if(role === 'tool'){
+    body = `<pre>${esc(typeof t.content==='string'?t.content:JSON.stringify(t.content))}</pre>`;
+  } else if(role === 'assistant' && t.tool_calls && t.tool_calls.length){
+    const calls = t.tool_calls.map(tc=>{
+      let args = tc.function?.arguments || '{}';
+      try { args = JSON.stringify(JSON.parse(args)); } catch {}
+      return `${esc(tc.function?.name||'tool')}(${esc(args)})`;
+    }).join('\n');
+    body = `<pre>${calls}</pre>`;
+    if(t.content) body = `${esc(t.content)}${body}`;
+  } else if(t.content){
+    body = esc(t.content);
+  }
+  return `<div class="turn ${role}"><span class="r">${esc(role)}</span> ${body}</div>`;
+}
+
+function agentHtml(a){
+  const caps = (a.capabilities||[]).map(c=>`<span class="cap">${esc(c)}</span>`).join('');
+  const tools = (a.tools||[]).map(t=>`<span class="tool">${esc(t)}</span>`).join('');
+  const convs = (a.conversations||[]);
+  const memBlock = convs.length
+    ? `<div class="mem">
+         <div class="mem-title">Private memory · ${convs.length} conversation(s)</div>
+         ${convs.map(c=>{
+           const turns = (c.turns||[]).map(turnHtml).join('');
+           return `<div class="conv">
+             <div class="conv-head">
+               <span class="cid">${esc(c.conversationId)}</span>
+               <span>${fmtTime(c.updatedAt)}</span>
+               <span>· ${c.turns.length} turn(s)</span>
+               <a href="/c/${esc(c.conversationId)}" target="_blank">open transcript →</a>
+             </div>
+             ${turns}
+           </div>`;
+         }).join('')}
+       </div>`
+    : `<div class="mem"><div class="mem-title">Private memory</div><div class="nomem">No memory yet — this agent hasn't been woken in any conversation.</div></div>`;
+  return `<div class="agent">
+    <div class="agent-head">
+      <span class="icon">${esc(a.icon||'🤖')}</span>
+      <span class="name">${esc(a.name||a.id)}</span>
+      <span class="who" style="color:${a.color||'#94a3b8'};border-color:${(a.color||'#94a3b8')+'55'}">${esc(a.id)}</span>
+      <span class="status ${a.status||'offline'}">${esc(a.status||'offline')}</span>
+      <span class="count">${convs.length} conv mem</span>
+    </div>
+    <div class="caps">${caps}${tools}</div>
+    ${memBlock}
+  </div>`;
+}
+
+async function load(){
+  try{
+    const r = await fetch('/agents-data').then(r=>r.json());
+    const agents = r.agents||[];
+    if(!agents.length){ $('list').innerHTML = '<div class="empty">No agents registered.</div>'; return; }
+    $('list').innerHTML = agents.map(agentHtml).join('');
+  }catch(e){
+    $('list').innerHTML = `<div class="empty">Failed to load: ${esc(e.message||e)}</div>`;
+  }
+}
+
+// live refresh on agent.memory pushes + periodic fallback
+function connect(){
+  const es = new EventSource('/events');
+  es.addEventListener('message', e=>{
+    try{
+      const m = JSON.parse(e.data);
+      if(m && (m.type==='agent.memory' || (m.message && m.message.kind))){ load(); }
+    }catch{}
+  });
+}
+load();
+connect();
+setInterval(load, 4000);
+</script>
+</body>
+</html>

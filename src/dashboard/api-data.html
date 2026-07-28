@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Tool API Data — A2A Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#050810;
+    --surface:rgba(255,255,255,0.04);--surface2:rgba(255,255,255,0.07);
+    --border:rgba(255,255,255,0.09);--border2:rgba(255,255,255,0.15);
+    --accent:#22d3ee;--green:#10b981;--amber:#f59e0b;--red:#ef4444;--purple:#a855f7;
+    --text:#f0f4ff;--text2:#94a3b8;--text3:#475569;
+  }
+  body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+  .bg-grid{position:fixed;inset:0;z-index:0;pointer-events:none;
+    background-image:linear-gradient(rgba(0,212,255,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,0.03) 1px,transparent 1px);
+    background-size:40px 40px}
+  .topbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:14px;
+    padding:14px 24px;border-bottom:1px solid var(--border);background:rgba(5,8,16,0.85);backdrop-filter:blur(10px)}
+  .topbar a{color:var(--text2);text-decoration:none;font-size:13px;font-weight:600}
+  .topbar a:hover{color:var(--accent)}
+  .topbar .title{font-size:15px;font-weight:700;flex:1}
+  .topbar .pill{font-size:10px;font-weight:700;padding:3px 10px;border-radius:100px;border:1px solid;display:inline-flex;align-items:center;gap:5px;color:var(--green);border-color:rgba(16,185,129,.35);background:rgba(16,185,129,.08)}
+  .pill .sd{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+  .wrap{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:28px 20px 100px}
+  .lead{color:var(--text2);font-size:14px;line-height:1.6;margin-bottom:24px;max-width:780px}
+  .lead b{color:var(--text)}
+  .empty{color:var(--text3);font-size:14px;text-align:center;padding:60px 20px}
+
+  .domain{background:var(--surface2);border:1px solid var(--border);border-radius:16px;padding:18px 20px;margin-bottom:16px}
+  .d-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+  .icon{font-size:22px}
+  .d-title{font-size:16px;font-weight:700}
+  .d-desc{font-size:12px;color:var(--text3);font-family:'JetBrains Mono',monospace;margin-bottom:14px}
+  .cnt{margin-left:auto;font-size:11px;color:var(--text3);font-family:'JetBrains Mono',monospace}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--border);font-family:'JetBrains Mono',monospace;font-size:12px}
+  th{color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.04em;font-size:10.5px}
+  td{color:var(--text2)}
+  tr:hover td{background:var(--surface)}
+  td.first{color:var(--accent);font-weight:600}
+
+  .badge{display:inline-block;font-size:10px;font-weight:700;padding:2px 8px;border-radius:5px;border:1px solid;text-transform:uppercase;letter-spacing:.03em}
+  .b-Pending{color:var(--amber);border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.08)}
+  .b-Approved,.b-Shortlisted,.b-Dispatched,.b-Received,.b-Interview{color:var(--green);border-color:rgba(16,185,129,.4);background:rgba(16,185,129,.08)}
+  .b-Rejected,.b-Open{color:var(--red);border-color:rgba(239,68,68,.4);background:rgba(239,68,68,.08)}
+  .b-New{color:var(--accent);border-color:rgba(34,211,238,.4);background:rgba(34,211,238,.08)}
+
+  .norecords{color:var(--text3);font-size:12px;font-style:italic;padding:8px 0}
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+
+<div class="topbar">
+  <a href="/">← Dashboard</a>
+  <div class="title">Tool API Data</div>
+  <span class="pill"><span class="sd"></span> live</span>
+</div>
+
+<div class="wrap">
+  <p class="lead">
+    The real business data behind every tool call — <b>patients</b>, <b>claims</b>, <b>purchase orders</b>,
+    <b>applications</b>. When an agent calls <code>get_patient("P001")</code> or <code>create_claim(...)</code>,
+    this is the data it reads and writes. Live: records agents create during a run appear here immediately.
+  </p>
+  <div id="list"><div class="empty">Loading…</div></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+
+function statusBadge(v){
+  if(v===null||v===undefined||v==='—') return esc(v);
+  const s = String(v).replace(/\s+/g,'');
+  return `<span class="badge b-${esc(s)}">${esc(v)}</span>`;
+}
+
+function domainHtml(d){
+  const cols = d.columns.map(c=>`<th>${esc(c)}</th>`).join('');
+  const rows = (d.records||[]).length
+    ? d.records.map(r=>{
+        const cells = r.cells.map((c,i)=> i===0
+          ? `<td class="first">${esc(c)}</td>`
+          : `<td>${ (d.key==='insurance'&&i===5) || (d.key==='supply-po'&&i===5) || (d.key==='hr'&&(i===4||i===5)) ? statusBadge(c) : esc(c) }</td>`).join('');
+        return `<tr>${cells}</tr>`;
+      }).join('')
+    : `<tr><td colspan="${d.columns.length}" class="norecords">No records yet. This data is created when an agent runs the corresponding tool (e.g. create_claim).</td></tr>`;
+  return `<div class="domain">
+    <div class="d-head">
+      <span class="icon">${esc(d.icon)}</span>
+      <span class="d-title">${esc(d.title)}</span>
+      <span class="cnt">${(d.records||[]).length} record(s)</span>
+    </div>
+    <div class="d-desc">${esc(d.description)}</div>
+    <table><thead><tr>${cols}</tr></thead><tbody>${rows}</tbody></table>
+  </div>`;
+}
+
+async function load(){
+  try{
+    const r = await fetch('/api-data').then(r=>r.json());
+    const domains = r.domains||[];
+    if(!domains.length){ $('list').innerHTML = '<div class="empty">No data.</div>'; return; }
+    $('list').innerHTML = domains.map(domainHtml).join('');
+  }catch(e){
+    $('list').innerHTML = `<div class="empty">Failed to load: ${esc(e.message||e)}</div>`;
+  }
+}
+
+load();
+// refresh when any message flows (agents mutate this data as they work)
+const es = new EventSource('/events');
+es.addEventListener('message', ()=>{ load(); });
+setInterval(load, 5000);
+</script>
+</body>
+</html>

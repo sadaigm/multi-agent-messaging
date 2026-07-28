@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Conversation — A2A Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#050810;--bg2:#080d1a;--bg3:#0c1226;
+    --surface:rgba(255,255,255,0.04);--surface2:rgba(255,255,255,0.07);
+    --border:rgba(255,255,255,0.09);--border2:rgba(255,255,255,0.15);
+    --accent:#22d3ee;--green:#10b981;--amber:#f59e0b;--red:#ef4444;--purple:#a855f7;
+    --text:#f0f4ff;--text2:#94a3b8;--text3:#475569;
+  }
+  body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+  .bg-grid{position:fixed;inset:0;z-index:0;pointer-events:none;
+    background-image:linear-gradient(rgba(0,212,255,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,0.03) 1px,transparent 1px);
+    background-size:40px 40px}
+
+  .topbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:14px;
+    padding:14px 24px;border-bottom:1px solid var(--border);background:rgba(5,8,16,0.85);backdrop-filter:blur(10px)}
+  .topbar a{color:var(--text2);text-decoration:none;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+  .topbar a:hover{color:var(--accent)}
+  .topbar .title{font-size:15px;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .topbar .cid{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text3)}
+  .topbar .pill{font-size:10px;font-weight:700;padding:3px 10px;border-radius:100px;border:1px solid;display:inline-flex;align-items:center;gap:5px}
+  .pill .sd{width:6px;height:6px;border-radius:50%}
+  .pill.live{color:var(--green);border-color:rgba(16,185,129,.35);background:rgba(16,185,129,.08)}
+  .pill.live .sd{background:var(--green);animation:pulse 2s ease-in-out infinite}
+  .pill.dead{color:var(--red);border-color:rgba(239,68,68,.35);background:rgba(239,68,68,.08)}
+  .pill.dead .sd{background:var(--red)}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+  .wrap{position:relative;z-index:1;max-width:880px;margin:0 auto;padding:24px 20px 140px}
+
+  .empty{color:var(--text3);font-size:14px;text-align:center;padding:80px 20px}
+
+  .msg{padding:14px 16px;border-radius:14px;border:1px solid var(--border);background:var(--surface2);
+    margin-bottom:12px;animation:fadeIn .3s ease}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+  .msg-head{display:flex;gap:8px;align-items:center;margin-bottom:8px;font-size:11px;font-weight:600;flex-wrap:wrap}
+  .who{padding:3px 10px;border-radius:100px;border:1px solid;font-family:'JetBrains Mono',monospace;font-size:10.5px}
+  .arrow{color:var(--text3)}
+  .verb{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--accent);padding:2px 8px;border-radius:5px;background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.25)}
+  .role{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;margin-left:auto}
+  .ts{font-size:9.5px;color:var(--text3);font-family:'JetBrains Mono',monospace;opacity:.7;white-space:nowrap}
+  .msg-body{font-family:'JetBrains Mono',monospace;font-size:12.5px;color:var(--text);white-space:pre-wrap;word-break:break-word;line-height:1.6}
+  .msg-body.natural{font-family:'Inter',sans-serif;font-size:14px;color:var(--text)}
+  .msg-body .tok{border-right:2px solid var(--accent);animation:blink 1s step-end infinite}
+  @keyframes blink{50%{border-color:transparent}}
+
+  .msg.tool_result{border-color:rgba(16,185,129,.25);background:rgba(16,185,129,.04)}
+  .msg.tool_call{border-color:rgba(245,158,11,.25);background:rgba(245,158,11,.04)}
+  .msg.log{border-color:rgba(239,68,68,.3);background:rgba(239,68,68,.05)}
+  .msg.query{border-color:rgba(168,85,247,.3);background:rgba(168,85,247,.05)}
+  .msg.thinking{border-color:rgba(148,163,184,.22);background:rgba(148,163,184,.04)}
+  /* Collapsible "Thinking" block — model reasoning, NOT a chat message. Muted + italic. */
+  .think{margin-top:10px;border:1px dashed rgba(148,163,184,.3);border-radius:8px;background:rgba(148,163,184,.04);padding:4px 12px}
+  .think summary{cursor:pointer;font-size:11px;font-weight:600;color:var(--text3);font-family:'JetBrains Mono',monospace;list-style:none;opacity:.85}
+  .think summary::-webkit-details-marker{display:none}
+  .think summary::before{content:'▸ ';color:var(--text3)}
+  .think[open] summary::before{content:'▾ '}
+  .think-body{margin-top:8px;padding-top:8px;border-top:1px solid rgba(148,163,184,.15);
+    font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--text3);font-style:italic;
+    white-space:pre-wrap;word-break:break-word;line-height:1.6}
+  .msg.reply.user-facing{border-color:rgba(34,211,238,.25);background:rgba(34,211,238,.04)}
+  /* A full LLM turn panel — owns the work steps it contains, so thinking never floats. */
+  .msg.turn{border-color:rgba(148,163,184,.2);background:var(--surface)}
+  /* Delivery/read receipts — like email "✓ delivered · ✓ opened". Shown only on
+     messages addressed peer-to-peer (a→b, b≠a); self-addressed work (a→a) and
+     broadcasts get none. Muted, right-aligned under the body. */
+  .receipts{margin-top:6px;display:flex;justify-content:flex-end;gap:10px;
+    font-size:10.5px;font-family:'JetBrains Mono',monospace;color:var(--text3);opacity:.85}
+  .receipts .rc{display:inline-flex;align-items:center;gap:3px}
+  .receipts .rc.delivered{color:var(--text3)}
+  .receipts .rc.read{color:#10b981}
+  /* Collapsible turn steps (thinking / tool_call / tool_result) — the agent's work. */
+  .turn-steps{margin:8px 0 12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface2);padding:8px 14px}
+  .turn-steps summary{cursor:pointer;font-size:11px;font-weight:600;color:var(--text3);font-family:'JetBrains Mono',monospace;list-style:none;opacity:.85}
+  .turn-steps summary::-webkit-details-marker{display:none}
+  .step{margin-top:10px;padding-top:10px;border-top:1px dashed rgba(148,163,184,.15)}
+  .step:first-of-type{margin-top:8px}
+  .step-tag{display:inline-block;font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;
+    color:var(--text3);font-family:'JetBrains Mono',monospace;margin-right:6px;opacity:.8}
+  .step-pre{margin:5px 0 0;font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--text2);
+    white-space:pre-wrap;word-break:break-word;line-height:1.5}
+  .tool_call-step .step-call{font-family:'JetBrains Mono',monospace;font-size:12px;color:#f59e0b;background:rgba(245,158,11,.08);padding:2px 8px;border-radius:6px}
+  .tool_result-step .step-pre{color:#10b981;background:rgba(16,185,129,.05);padding:8px 10px;border-radius:8px}
+
+  /* composer */
+  .composer{position:fixed;bottom:0;left:0;right:0;z-index:6;background:rgba(5,8,16,0.92);backdrop-filter:blur(10px);border-top:1px solid var(--border);padding:14px 20px}
+  .composer-inner{max-width:880px;margin:0 auto;display:flex;gap:10px;align-items:flex-end}
+  .composer textarea{flex:1;background:var(--surface2);border:1px solid var(--border2);color:var(--text);
+    border-radius:12px;padding:11px 14px;font-family:'Inter',sans-serif;font-size:14px;resize:none;min-height:44px;max-height:140px;line-height:1.5}
+  .composer button{padding:11px 18px;border-radius:12px;border:1px solid rgba(34,211,238,.4);
+    background:linear-gradient(135deg,rgba(0,212,255,.2),rgba(168,85,247,.2));color:var(--accent);
+    font-size:13px;font-weight:600;cursor:pointer;font-family:'Inter',sans-serif;white-space:nowrap}
+  .composer button:hover{background:linear-gradient(135deg,rgba(0,212,255,.3),rgba(168,85,247,.3))}
+  .composer button:disabled{opacity:.5;cursor:not-allowed}
+  .composer .hint{font-size:11px;color:var(--text3);margin-top:6px;text-align:center}
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+
+<div class="topbar">
+  <a href="/">← Dashboard</a>
+  <div class="title" id="title">Loading conversation…</div>
+  <span class="cid" id="cid"></span>
+  <span class="pill live" id="conn"><span class="sd"></span> live</span>
+</div>
+
+<div class="wrap">
+  <div id="feed"><div class="empty">Loading…</div></div>
+</div>
+
+<div class="composer">
+  <div class="composer-inner">
+    <textarea id="input" rows="1" placeholder="Reply as the user (adds a user message to this conversation)…"></textarea>
+    <button id="send" onclick="sendUserMessage()">Send</button>
+  </div>
+  <div class="hint">Tip: open the dashboard to start a fresh conversation with any agent.</div>
+</div>
+
+<script>
+const CONV_ID = location.pathname.split('/').pop();
+const byColor = {};
+let agents = {};
+const messages = [];
+let participants = [];
+let streamingEl = null;
+
+const $ = (id) => document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+function colorFor(id){ return byColor[id] || '#94a3b8'; }
+
+async function init(){
+  try {
+    const [ag, conv] = await Promise.all([
+      fetch('/agents').then(r=>r.json()),
+      fetch(`/conversations/${CONV_ID}`).then(r=>r.json()),
+    ]);
+    ag.agents.forEach(a=>{ agents[a.id]=a; byColor[a.id]=a.color; });
+    const c = conv.conversation;
+    participants = c.participants || [];
+    $('title').textContent = c.title || c.id;
+    $('cid').textContent = c.id;
+    document.title = `${c.title || c.id} — A2A`;
+    await loadHistory();
+    connectSSE();
+  } catch (e){
+    $('feed').innerHTML = `<div class="empty">Conversation not found. <a href="/" style="color:var(--accent)">← back to dashboard</a></div>`;
+  }
+}
+
+async function loadHistory(){
+  const r = await fetch(`/conversations/${CONV_ID}/messages?limit=200`).then(r=>r.json());
+  messages.length = 0;
+  messages.push(...(r.messages||[]));
+  renderFeed();
+}
+
+function renderFeed(){
+  const el = $('feed');
+  if(!messages.length){ el.innerHTML = '<div class="empty">No messages yet.</div>'; return; }
+
+  // An LLM turn is ONE response = { thinking?, content | tool_calls }. The runtime emits
+  // each part as its own message.send — but thinking/tool_call/tool_result are NOT chat
+  // messages: they are the *work inside one turn*, all produced by the same agent, all
+  // self-addressed (a→a) because no peer is involved. Left flat, thinking floats untethered
+  // and you can't tell which agent produced it.
+  //
+  // So we GROUP consecutive self-addressed work steps from one agent into a single "turn"
+  // panel: the thinking that LED to an action lives inside that panel, nested under the
+  // call it produced. Only genuinely addressed messages (query/reply a→b, reply to user)
+  // render as their own bubble. delivered/read receipts are status flags, dropped here
+  // (applied to their referenced message via the SSE handler).
+  const rows = messages.filter(m => m.kind !== 'delivered' && m.kind !== 'read');
+  const out = [];
+  let i = 0;
+  while (i < rows.length){
+    const m = rows[i];
+    // A work step: self-addressed internal event (a→a, including broadcast '*') produced by
+    // an agent during its own turn. Collect the whole run belonging to the SAME agent.
+    if (isWorkStep(m)){
+      const owner = m.from;
+      const steps = [];
+      while (i < rows.length && isWorkStep(rows[i]) && rows[i].from === owner){
+        steps.push(rows[i]);
+        i++;
+      }
+      out.push(renderTurn(owner, steps));
+    } else {
+      out.push(renderMsg(m));
+      i++;
+    }
+  }
+  el.innerHTML = out.join('');
+  const wrap = document.querySelector('.wrap');
+  wrap.scrollTop = wrap.scrollHeight;
+}
+
+// A "work step" is internal turn work, not a chat message: the agent's own reasoning
+// (thinking), its tool call (tool_call), or the tool's return (tool_result). These are
+// self-addressed (a→a) because they're intra-agent — no peer is being addressed.
+function isWorkStep(m){
+  if (m.kind !== 'thinking' && m.kind !== 'tool_call' && m.kind !== 'tool_result') return false;
+  return m.to === m.from || m.to === '*' || !m.to;
+}
+
+// One LLM turn = one panel. Renders the owning agent as the header (so you ALWAYS know who
+// is thinking), then nests its steps inside a collapsible — thinking above the call it led
+// to, results indented under their call. Collapsed by default; native <details> survives
+// re-render with no JS bookkeeping.
+function renderTurn(owner, steps){
+  const fc = colorFor(owner);
+  const first = steps[0], last = steps[steps.length-1];
+  const range = steps.length > 1
+    ? `${fmtTime(first.timestamp)} – ${fmtTime(last.timestamp)}`
+    : fmtTime(first.timestamp);
+  const body = steps.map(renderStep).join('');
+  return `<div class="msg turn">
+    <div class="msg-head">
+      <span class="who" style="color:${fc};border-color:${fc}55">${esc(owner)}</span>
+      <span class="step-tag">turn</span>
+      <span class="role">${steps.length} step(s)</span>
+      <span class="ts">${range}</span>
+    </div>
+    <details class="turn-steps" open>
+      <summary>internal work — thinking, tool calls &amp; results</summary>
+      ${body}
+    </details>
+  </div>`;
+}
+
+// One step inside a turn panel. thinking is rendered as the muted collapsible it already
+// was — but now NESTED in the turn that produced it, so it never floats on its own.
+function renderStep(m){
+  if (m.kind === 'thinking'){
+    return `<div class="step thinking-step">${thinkingBlock(m.content)}</div>`;
+  }
+  if (m.kind === 'tool_call'){
+    let tool='tool', args={};
+    try { const o=JSON.parse(m.content); tool=o.tool||'tool'; args=o.args||{}; } catch {}
+    const parts = Object.entries(args).map(([k,v])=>`${k}=${JSON.stringify(v)}`);
+    return `<div class="step tool_call-step">
+      <span class="step-tag">call</span>
+      <code class="step-call">${esc(tool)}(${esc(parts.join(', '))})</code>
+    </div>`;
+  }
+  // tool_result
+  return `<div class="step tool_result-step">
+    <span class="step-tag">result</span>
+    <pre class="step-pre">${esc(m.content)}</pre>
+  </div>`;
+}
+
+function renderMsg(m){
+  // everything that isn't internal work → a normal addressed bubble.
+  const fc = colorFor(m.from); const tc = colorFor(m.to);
+  const isNatural = (m.role==='assistant' && m.kind==='reply' && m.from!=='user') || m.role==='user';
+  const bodyCls = isNatural ? 'msg-body natural' : 'msg-body';
+  return `<div class="msg ${m.kind} ${isNatural?'user-facing':''}">
+    <div class="msg-head">
+      <span class="who" style="color:${fc};border-color:${fc}55">${esc(m.from)}</span>
+      <span class="arrow">→</span>
+      <span class="who" style="color:${tc};border-color:${tc}55">${esc(m.to)}</span>
+      ${m.method?`<span class="verb">${esc(m.method)}</span>`:''}
+      <span class="role">${m.role}/${m.kind}</span>
+      <span class="ts">${fmtTime(m.timestamp)}</span>
+    </div>
+    <div class="${bodyCls}">${esc(m.content)}</div>
+    ${receiptsHtml(m)}
+  </div>`;
+}
+
+// Delivery/read indicator — email-style "✓ delivered · ✓ opened". Only meaningful for
+// messages actually addressed to a peer (a→b where b is a real agent, not a broadcast and
+// not self-addressed a→a). read implies delivered, so when read we show both checked.
+function receiptsHtml(m){
+  const peerTo = m.to && m.to !== '*' && m.to !== 'user' && m.to !== m.from;
+  if(!peerTo) return '';
+  const delivered = !!m.deliveredAt;
+  const read = !!m.readAt;
+  if(!delivered && !read) return ''; // nothing to show yet
+  const parts = [];
+  if(read)            parts.push('<span class="rc read">✓✓ opened</span>');
+  else if(delivered)  parts.push('<span class="rc delivered">✓ delivered</span>');
+  return `<div class="receipts">${parts.join('')}</div>`;
+}
+
+// Epoch ms → HH:MM:SS (local). Helps a monitor see which message is latest.
+function fmtTime(ts){
+  if(!ts) return '';
+  const d = new Date(ts);
+  const p = (n) => String(n).padStart(2,'0');
+  return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+// Collapsible "Thinking" block (model reasoning / internal monologue). Collapsed by
+// default; native <details> so state survives re-render with no JS bookkeeping.
+function thinkingBlock(content){
+  return `<details class="think">
+    <summary>💭 Thinking</summary>
+    <div class="think-body">${esc(content)}</div>
+  </details>`;
+}
+
+// SSE with manual reconnect. See the same rationale in index.html: the native
+// EventSource auto-reconnects on poisoned sockets after a hub restart, which
+// makes Chrome refuse connections (ERR_CONNECTION_REFUSED). We own the lifecycle.
+let es = null;
+let reconnectTimer = null;
+let reconnectDelay = 1000;
+const RECONNECT_MAX = 10000;
+
+function setConn(state){
+  const ind = $('conn');
+  if(state==='live'){ ind.className='pill live'; ind.innerHTML='<span class="sd"></span> live'; }
+  else if(state==='reconnecting'){ ind.className='pill dead'; ind.innerHTML='<span class="sd"></span> reconnecting…'; }
+  else { ind.className='pill dead'; ind.innerHTML='<span class="sd"></span> disconnected'; }
+}
+
+function connectSSE(){
+  if(es){ try{ es.close(); }catch(_){} es = null; }
+  if(reconnectTimer){ clearTimeout(reconnectTimer); reconnectTimer = null; }
+
+  es = new EventSource('/events');
+
+  es.onopen = ()=>{ reconnectDelay = 1000; setConn('live'); };
+  es.onerror = ()=>{
+    try{ es.close(); }catch(_){}
+    es = null;
+    setConn('reconnecting');
+    reconnectTimer = setTimeout(connectSSE, reconnectDelay);
+    reconnectDelay = Math.min(reconnectDelay * 2, RECONNECT_MAX);
+  };
+
+  es.addEventListener('message', e=>{
+    const m = JSON.parse(e.data).message;
+    if(m.conversation_id !== CONV_ID) return;
+    // A delivered/read receipt isn't a turn — it flips a status flag on the message it
+    // references (linked via tool_call_id). Patch that field on the original so its
+    // indicator updates live, without inserting a stray row.
+    if(m.kind === 'delivered' || m.kind === 'read'){
+      const ref = messages.find(x => x.id === m.tool_call_id);
+      if(ref){
+        if(m.kind === 'delivered' && ref.deliveredAt === undefined) ref.deliveredAt = m.timestamp;
+        if(m.kind === 'read'        && ref.readAt === undefined)       ref.readAt  = m.timestamp;
+        renderFeed();
+      }
+      return;
+    }
+    // dedupe
+    if(messages.some(x=>x.id===m.id)) return;
+    messages.push(m);
+    renderFeed();
+  });
+}
+
+function disconnectSSE(){
+  if(reconnectTimer){ clearTimeout(reconnectTimer); reconnectTimer = null; }
+  if(es){ try{ es.close(); }catch(_){} es = null; }
+}
+
+document.addEventListener('visibilitychange', ()=>{
+  if(document.hidden){ disconnectSSE(); }
+  else { connectSSE(); }
+});
+window.addEventListener('beforeunload', disconnectSSE);
+window.addEventListener('pagehide', disconnectSSE);
+
+async function sendUserMessage(){
+  const t = $('input').value.trim();
+  if(!t) return;
+  $('send').disabled = true;
+  try {
+    await fetch('/rpc',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({jsonrpc:'2.0',id:'u1',method:'message.send',
+        params:{conversation_id:CONV_ID,from:'user',to:participants.find(p=>p!=='user')||'',
+               role:'user',kind:'query',content:t}})});
+    $('input').value='';
+    // wake an agent to respond to the new user message
+    const target = participants.find(p=>p!=='user');
+    if(target){
+      await fetch('/rpc',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({jsonrpc:'2.0',id:'u2',method:'message.send',
+          params:{conversation_id:CONV_ID,from:target,to:target,role:'assistant',kind:'event',
+                  content:'user-follow-up'}})});
+    }
+  } finally {
+    $('send').disabled = false;
+  }
+}
+
+// autosize textarea
+$('input').addEventListener('input', function(){ this.style.height='auto'; this.style.height=Math.min(140,this.scrollHeight)+'px'; });
+$('input').addEventListener('keydown', function(e){ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendUserMessage(); } });
+
+init();
+</script>
+</body>
+</html>

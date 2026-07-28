@@ -1,0 +1,101 @@
+// A2A Platform — Prisma schema (NOT wired at runtime yet; see A2A_IMPL_DESIGN.md §14).
+// Mirrors the in-memory models in src/types.ts. To switch persistence to MySQL:
+//   1. npm i @prisma/client && npx prisma generate
+//   2. set DATABASE_URL="mysql://user:pass@host:3306/a2a"
+//   3. npx prisma migrate dev --name init
+//   4. implement src/server/repo/prisma.ts implementing the Repository interface,
+//      and select it in hub.ts when REPO=prisma.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Agent {
+  id           String   @id
+  name         String
+  description  String   @default("")
+  icon         String   @default("🤖")
+  color        String   @default("#22d3ee")
+  version      String   @default("1.0.0")
+  capabilities Json     @default("[]")
+  skills       Json     @default("[]")
+  endpoints    Json     @default("[]")
+  status       String   @default("offline") // online|offline
+  lastSeen     BigInt
+  messages     Message[] @relation("MessageFrom")
+  received     Message[] @relation("MessageTo")
+  tools        ToolCall[]
+
+  @@map("agents")
+}
+
+model Conversation {
+  id          String   @id
+  title       String
+  initiator   String   // agent id or "user"
+  participants Json    @default("[]")
+  status      String   @default("active") // active|done
+  createdAt   BigInt
+  updatedAt   BigInt
+  messages    Message[]
+  tasks       Task[]
+
+  @@map("conversations")
+}
+
+model Message {
+  id             String   @id
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+  fromAgent      String
+  from           Agent        @relation("MessageFrom", fields: [fromAgent], references: [id])
+  toAgent        String
+  to             Agent        @relation("MessageTo", fields: [toAgent], references: [id])
+  role           String   // user|assistant|system|tool
+  kind           String   // query|reply|tool_call|tool_result|event|log
+  method         String?
+  content        String   @db.Text
+  toolCallId     String?
+  taskId         String?
+  timestamp      BigInt
+
+  @@index([conversationId])
+  @@map("messages")
+}
+
+model Task {
+  id             String   @id
+  type           String
+  title          String
+  status         String   @default("pending")
+  initiator      String
+  assignees      Json     @default("[]")
+  artifact       Json     @default("{}")
+  conversationId String?
+  conversation   Conversation? @relation(fields: [conversationId], references: [id])
+  history        Json     @default("[]")
+  createdAt      BigInt
+  updatedAt      BigInt
+
+  @@map("tasks")
+}
+
+model ToolCall {
+  id        String   @id
+  messageId String?
+  agent     String
+  agentRef  Agent?   @relation(fields: [agent], references: [id])
+  tool      String
+  args      Json     @default("{}")
+  result    Json     @default("{}")
+  status    String   @default("ok") // ok|error
+  started   BigInt
+  finished  BigInt?
+
+  @@map("tool_calls")
+}
